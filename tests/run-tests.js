@@ -1,0 +1,93 @@
+"use strict";
+const C=require("../js/core.js");
+let pass=0,fail=0;
+const eq=(n,a,b)=>{const ok=JSON.stringify(a)===JSON.stringify(b);ok?pass++:fail++;console.log(ok?"ok":"FAIL",n,ok?"":JSON.stringify(a)+" != "+JSON.stringify(b));};
+const ok=(n,c)=>eq(n,!!c,true);
+eq("8 facts",C.FACTS.length,8);eq("8 types",C.TYPES.length,8);eq("8 quiz",C.QUIZ.length,8);
+eq("7 nutrients",C.NUTRIENTS.length,7);eq("4 yield levels",C.YIELD_LEVELS.length,4);
+for(const f of C.FACTS){ok(f.id+" en",f.en.t&&f.en.b&&f.en.s);ok(f.id+" bn",f.bn.t&&f.bn.b&&f.bn.s);ok(f.id+" bn script",/[\u0980-\u09FF]/.test(f.bn.t+f.bn.b));}
+for(const t of C.TYPES){ok(t.id+" names",t.en.n&&t.bn.n&&t.en.d&&t.bn.d);ok(t.id+" kind",["bari","local","lookalike","care"].includes(t.kind));ok(t.id+" bn script",/[\u0980-\u09FF]/.test(t.bn.n+t.bn.d));}
+eq("3 bari",C.TYPES.filter(t=>t.kind==="bari").length,3);
+eq("3 local",C.TYPES.filter(t=>t.kind==="local").length,3);
+eq("1 lookalike",C.TYPES.filter(t=>t.kind==="lookalike").length,1);
+eq("1 care",C.TYPES.filter(t=>t.kind==="care").length,1);
+eq("unique type ids",new Set(C.TYPES.map(t=>t.id)).size,8);
+eq("unique fact ids",new Set(C.FACTS.map(f=>f.id)).size,8);
+ok("lookalike is ivy gourd NOT potol",C.TYPES.find(t=>t.kind==="lookalike").en.n.includes("NOT potol"));
+ok("care card is male vine",C.TYPES.find(t=>t.kind==="care").en.n.includes("Male vine"));
+ok("no USDA entry stated",C.FACTS.find(f=>f.id==="nutrition").en.b.includes("USDA FoodData Central has no entry"));
+ok("release years honestly missing",C.FACTS.find(f=>f.id==="varieties").en.b.includes("release years"));
+for(const q of C.QUIZ){eq("quiz opts",q.en.o.length,4);eq("quiz bn opts",q.bn.o.length,4);ok("quiz answer range",q.answer>=0&&q.answer<4);ok("quiz why",q.en.why&&q.bn.why);ok("quiz bn script",/[\u0980-\u09FF]/.test(q.bn.q));}
+for(const n of C.NUTRIENTS){ok(n.key+" per100",n.per100>0&&n.unit&&n.en&&n.bn);}
+for(const y of C.YIELD_LEVELS){ok(y.key+" level",y.tHa>0&&y.en&&y.bn&&/[\u0980-\u09FF]/.test(y.bn));}
+eq("yield tHa values",C.YIELD_LEVELS.map(y=>y.tHa),[13.4,25,30,38]);
+eq("bnNum",C.bnNum("2026"),"২০২৬");
+eq("decimal m2",C.DECIMAL_M2,40.4686);eq("decimal per ha",C.DECIMAL_PER_HA,247.105);
+/* Hand-computed: 100 decimal = 100/247.105 = 0.404686 ha; kg = ha*tHa*1000 rounded:
+   13.4→5423, 25→10117, 30→12141, 38→15378. */
+const p=C.planner(100,"national");
+eq("planner ha",p.ha,0.404686);eq("planner m2",p.m2,4046.86);
+eq("planner yield national 13.4",p.yieldKg,5423);
+eq("planner yields all",p.yields,{national:5423,frg:10117,bariLow:12141,bariHigh:15378});
+eq("planner range national to bari high",p.rangeKg,[5423,15378]);
+eq("planner frg choice",C.planner(100,"frg").yieldKg,10117);
+eq("planner bariLow choice",C.planner(100,"bariLow").yieldKg,12141);
+eq("planner bariHigh choice",C.planner(100,"bariHigh").yieldKg,15378);
+eq("planner bad key falls back national",C.planner(100,"nope").yieldKey,"national");
+eq("planner no key falls back national",C.planner(100).yieldKey,"national");
+const p1=C.planner(1,"national");
+eq("planner 1dec ha",p1.ha,0.004047);eq("planner 1dec m2",p1.m2,40.47);
+eq("planner 1dec yields",p1.yields,{national:54,frg:101,bariLow:121,bariHigh:154});
+eq("planner 1dec range",p1.rangeKg,[54,154]);
+ok("planner zero",C.planner(0).error);ok("planner negative",C.planner(-5).error);
+ok("planner huge",C.planner(100001).error);ok("planner NaN",C.planner(NaN).error);
+ok("planner string",C.planner("100").error);
+eq("plant oct20 main",C.plantingHelper("2026-10-20"),{season:"main",inWindow:true});
+eq("plant oct15 main edge",C.plantingHelper("2026-10-15").season,"main");
+eq("plant oct14 other",C.plantingHelper("2026-10-14").season,"other");
+eq("plant nov15 main edge",C.plantingHelper("2026-11-15").season,"main");
+eq("plant nov16 other",C.plantingHelper("2026-11-16").season,"other");
+eq("plant feb15 second edge",C.plantingHelper("2026-02-15"),{season:"second",inWindow:true});
+eq("plant feb14 other",C.plantingHelper("2026-02-14").season,"other");
+eq("plant mar second",C.plantingHelper("2026-03-10").season,"second");
+eq("plant apr15 second edge",C.plantingHelper("2026-04-15").season,"second");
+eq("plant apr16 other",C.plantingHelper("2026-04-16").season,"other");
+eq("plant jun other",C.plantingHelper("2026-06-15"),{season:"other",inWindow:false});
+eq("plant dec other",C.plantingHelper("2026-12-01").inWindow,false);
+ok("plant bad date",C.plantingHelper("nope").error);ok("plant impossible date",C.plantingHelper("2026-02-30").error);
+ok("plant empty",C.plantingHelper("").error);
+/* IFCT 2017 per 100 g: 24 kcal, 91.6 water, 1.4 protein, 3.5 carbs, 0.3 fat, 2.6 fibre, 19.2 vitC. */
+const n200=C.nutrition(200),get=(r,k)=>r.rows.find(x=>x.key===k).amount;
+eq("nut 200 kcal",get(n200,"kcal"),48);eq("nut 200 water",get(n200,"water"),183.2);
+eq("nut 200 protein",get(n200,"protein"),2.8);eq("nut 200 carbs",get(n200,"carbs"),7);
+eq("nut 200 fat",get(n200,"fat"),0.6);eq("nut 200 fibre",get(n200,"fibre"),5.2);
+eq("nut 200 vitC",get(n200,"vitC"),38.4);
+const n100=C.nutrition(100);
+eq("nut 100 kcal",get(n100,"kcal"),24);eq("nut 100 water",get(n100,"water"),91.6);
+eq("nut 100 protein",get(n100,"protein"),1.4);eq("nut 100 vitC",get(n100,"vitC"),19.2);
+eq("nut 10000 edge ok",get(C.nutrition(10000),"kcal"),2400);
+ok("nut zero",C.nutrition(0).error);ok("nut negative",C.nutrition(-10).error);
+ok("nut huge",C.nutrition(10001).error);ok("nut NaN",C.nutrition(NaN).error);
+ok("nut string",C.nutrition("200").error);
+const today="2026-12-24";
+ok("log valid",C.validateLog({date:"2026-12-01",kg:12.5,note:"first"},today).ok);
+ok("log today ok",C.validateLog({date:today,kg:1},today).ok);
+ok("log future",C.validateLog({date:"2026-12-25",kg:1},today).error);
+ok("log bad format",C.validateLog({date:"01/12/2026",kg:1},today).error);
+ok("log impossible",C.validateLog({date:"2026-02-30",kg:1},today).error);
+ok("log zero kg",C.validateLog({date:"2026-12-01",kg:0},today).error);
+ok("log negative kg",C.validateLog({date:"2026-12-01",kg:-2},today).error);
+ok("log huge kg",C.validateLog({date:"2026-12-01",kg:100001},today).error);
+ok("log string kg",C.validateLog({date:"2026-12-01",kg:"5"},today).error);
+ok("log long note",C.validateLog({date:"2026-12-01",kg:1,note:"x".repeat(121)},today).error);
+ok("log null",C.validateLog(null,today).error);
+ok("import valid",C.validateImport([{date:"2026-12-01",kg:2,note:"a"},{date:"2026-12-02",kg:3}],today).ok);
+ok("import empty ok",C.validateImport([],today).ok);
+ok("import not array",C.validateImport({date:"2026-12-01",kg:2},today).error);
+ok("import extra key",C.validateImport([{date:"2026-12-01",kg:2,price:50}],today).error);
+ok("import future entry",C.validateImport([{date:"2027-01-01",kg:2}],today).error);
+ok("import bad entry",C.validateImport([{date:"2026-12-01",kg:-1}],today).error);
+eq("log totals",C.logTotals([{kg:1.5},{kg:2.25}]),{count:2,kg:3.75});
+eq("log totals empty",C.logTotals([]),{count:0,kg:0});
+console.log(`\n${pass}/${pass+fail} passed`);
+process.exit(fail?1:0);
